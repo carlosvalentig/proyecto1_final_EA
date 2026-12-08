@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Práctica 1 - Visor Interactivo WMS GetFeatureInfo y Descargas GeoServer</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v9.2.4/ol.css">
+  <script src="https://cdn.jsdelivr.net/npm/ol@v9.2.4/dist/ol.js"></script>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-soft: #f8fafc;
+      --primary: #0f4c81;
+      --primary-hover: #09355c;
+      --accent: #0d9488;
+      --accent-hover: #0f766e;
+      --secondary: #475569;
+      --secondary-hover: #334155;
+      --info: #1d4ed8;
+      --info-hover: #1e40af;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border: #cbd5e1;
+      --radius: 12px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #e2e8f0 0%, var(--bg-page) 280px);
+      color: var(--text-main);
+      line-height: 1.5;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0b2545 0%, #134074 55%, #0d9488 100%);
+      color: #ffffff;
+      padding: 34px 20px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(11, 37, 69, 0.2);
+    }
+
+    .hero .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .hero h1 { margin: 0 0 8px; font-size: 28px; font-weight: 700; }
+    .hero p { margin: 0 auto; max-width: 800px; font-size: 14px; color: #e2e8f0; }
+
+    .container { max-width: 1140px; margin: -20px auto 48px; padding: 0 18px; }
+
+    .section-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+    }
+
+    .section-header h2 { margin: 0; font-size: 20px; color: var(--primary); }
+
+    .workspace-tag {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .workspace-tag.mdt { background: #ccfbf1; color: #0f766e; }
+
+    .grid-layers {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 16px;
+    }
+
+    .layer-box {
+      background: var(--bg-soft);
+      border: 1px solid #dbe4ee;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .layer-type {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .layer-box h3 { margin: 0 0 4px; font-size: 16px; color: var(--text-main); }
+    .layer-code { font-family: Consolas, Monaco, monospace; font-size: 12px; color: var(--text-muted); word-break: break-all; }
+
+    .btn-group { display: flex; flex-direction: column; gap: 8px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      color: #ffffff;
+    }
+
+    .btn-wms { background-color: var(--primary); }
+    .btn-wms:hover { background-color: var(--primary-hover); }
+    .btn-info { background-color: var(--info); }
+    .btn-info:hover { background-color: var(--info-hover); }
+    .btn-shp { background-color: var(--secondary); }
+    .btn-shp:hover { background-color: var(--secondary-hover); }
+    .btn-mdt { background-color: var(--accent); }
+    .btn-mdt:hover { background-color: var(--accent-hover); }
+
+    .viewer-box {
+      margin-top: 22px;
+      background: var(--bg-soft);
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .viewer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .layer-switch-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .tab-btn {
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #1e293b;
+      cursor: pointer;
+    }
+
+    .tab-btn.active { background: #0f4c81; border-color: #0f4c81; color: #ffffff; }
+
+    #map {
+      width: 100%;
+      height: 430px;
+      border-radius: 8px;
+      border: 1px solid #94a3b8;
+      background: #e2e8f0;
+      cursor: crosshair;
+    }
+
+    .feature-output {
+      margin-top: 14px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .feature-output h4 { margin: 0 0 8px; font-size: 14px; color: var(--primary); }
+
+    .attr-summary-list {
+      margin: 8px 0 10px;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .attr-summary-list li {
+      margin-bottom: 4px;
+    }
+
+    .hint-box {
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+      font-size: 13px;
+    }
+
+    .mdt-panel {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    .tool-box {
+      background: var(--bg-soft);
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 18px;
+    }
+
+    .tool-box h3 { margin: 0 0 12px; font-size: 16px; color: #0f766e; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+    .form-group input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #ffffff;
+    }
+
+    .url-box {
+      margin-top: 14px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 11.5px;
+      word-break: break-all;
+    }
+
+    .url-box strong { color: #5eead4; }
+    .note { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="badge">Práctica 1 • Arquitectura Web Basada en Servicios</div>
+    <h1>Publicación y Descarga de Capas en GeoServer</h1>
+    <p>Visualización WMS (GetMap), consulta de atributos al hacer clic (GetFeatureInfo), descarga en Shapefile (WFS) y descarga personalizada de MDT en GeoTIFF con Convolución Cúbica.</p>
+  </header>
+
+  <main class="container">
+    <section class="section-card">
+      <div class="section-header">
+        <h2>1. Capas Vectoriales y Grupo de Capas (El Alto - Bolivia)</h2>
+        <span class="workspace-tag">Workspace: valenti • EPSG:32719</span>
+      </div>
+
+      <div class="grid-layers">
+        <div class="layer-box">
+          <div>
+            <span class="layer-type">Polígonos</span>
+            <h3>1.1 Capa Polígonos</h3>
+            <div class="layer-code">valenti:poligon_manzanos</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-info" onclick="seleccionarCapaMapa('valenti:poligon_manzanos', '1.1 Polígonos (Manzanos)')">
+              Cargar en Visor (Clic = Atributos)
+            </button>
+            <a class="btn btn-wms" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wms?service=WMS&version=1.1.0&request=GetMap&layers=valenti%3Apoligon_manzanos&bbox=585522.1363216788%2C8179053.448956201%2C585965.0568677564%2C8179404.79368814&width=768&height=609&srs=EPSG%3A32719&styles=&format=image%2Fpng" target="_blank" rel="noopener noreferrer">
+              Enlace WMS GetMap
+            </a>
+            <a class="btn btn-shp" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=valenti%3Apoligon_manzanos&outputFormat=SHAPE-ZIP">
+              Descargar Shapefile (.ZIP)
+            </a>
+          </div>
+        </div>
+
+        <div class="layer-box">
+          <div>
+            <span class="layer-type">Líneas</span>
+            <h3>1.2 Capa Líneas</h3>
+            <div class="layer-code">valenti:linea_ejes_via</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-info" onclick="seleccionarCapaMapa('valenti:linea_ejes_via', '1.2 Líneas (Ejes de Vía)')">
+              Cargar en Visor (Clic = Atributos)
+            </button>
+            <a class="btn btn-wms" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wms?service=WMS&version=1.1.0&request=GetMap&layers=valenti%3Alinea_ejes_via&bbox=585471.052176665%2C8179042.775140835%2C585964.7802719022%2C8179407.801947404&width=768&height=567&srs=EPSG%3A32719&styles=&format=image%2Fpng" target="_blank" rel="noopener noreferrer">
+              Enlace WMS GetMap
+            </a>
+            <a class="btn btn-shp" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=valenti%3Alinea_ejes_via&outputFormat=SHAPE-ZIP">
+              Descargar Shapefile (.ZIP)
+            </a>
+          </div>
+        </div>
+
+        <div class="layer-box">
+          <div>
+            <span class="layer-type">Puntos</span>
+            <h3>1.3 Capa Puntos</h3>
+            <div class="layer-code">valenti:punto_area_verde</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-info" onclick="seleccionarCapaMapa('valenti:punto_area_verde', '1.3 Puntos (Áreas Verdes)')">
+              Cargar en Visor (Clic = Atributos)
+            </button>
+            <a class="btn btn-wms" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wms?service=WMS&version=1.1.0&request=GetMap&layers=valenti%3Apunto_area_verde&bbox=585478.5050448771%2C8179155.17288271%2C585620.4524381878%2C8179291.265357604&width=768&height=736&srs=EPSG%3A32719&styles=&format=image%2Fpng" target="_blank" rel="noopener noreferrer">
+              Enlace WMS GetMap
+            </a>
+            <a class="btn btn-shp" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=valenti%3Apunto_area_verde&outputFormat=SHAPE-ZIP">
+              Descargar Shapefile (.ZIP)
+            </a>
+          </div>
+        </div>
+
+        <div class="layer-box">
+          <div>
+            <span class="layer-type">Grupo / Combinación</span>
+            <h3>1.4 Combinación de Capas</h3>
+            <div class="layer-code">valenti:valentimapa1</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-info" onclick="seleccionarCapaMapa('valenti:valentimapa1', '1.4 Combinación de Capas')">
+              Cargar en Visor (Clic = Atributos)
+            </button>
+            <a class="btn btn-wms" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wms?service=WMS&version=1.1.0&request=GetMap&layers=valenti%3Avalentimapa1&bbox=585471.052176665%2C8179042.775140835%2C585965.0568677564%2C8179407.801947404&width=768&height=567&srs=EPSG%3A32719&styles=&format=image%2Fpng" target="_blank" rel="noopener noreferrer">
+              Enlace WMS GetMap
+            </a>
+            <a class="btn btn-shp" href="https://geoserver.idesinde.com:8443/geoserver/valenti/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=valenti%3Apoligon_manzanos%2Cvalenti%3Alinea_ejes_via%2Cvalenti%3Apunto_area_verde&outputFormat=SHAPE-ZIP">
+              Descargar Shapefile (.ZIP)
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="viewer-box">
+        <div class="viewer-controls">
+          <div class="layer-switch-btns" id="layerTabs">
+            <button type="button" class="tab-btn active" data-layer="valenti:poligon_manzanos" onclick="seleccionarCapaMapa('valenti:poligon_manzanos', '1.1 Polígonos (Manzanos)')">
+              Polígonos
+            </button>
+            <button type="button" class="tab-btn" data-layer="valenti:linea_ejes_via" onclick="seleccionarCapaMapa('valenti:linea_ejes_via', '1.2 Líneas (Ejes de Vía)')">
+              Líneas
+            </button>
+            <button type="button" class="tab-btn" data-layer="valenti:punto_area_verde" onclick="seleccionarCapaMapa('valenti:punto_area_verde', '1.3 Puntos (Áreas Verdes)')">
+              Puntos
+            </button>
+            <button type="button" class="tab-btn" data-layer="valenti:valentimapa1" onclick="seleccionarCapaMapa('valenti:valentimapa1', '1.4 Combinación de Capas')">
+              Combinación
+            </button>
+          </div>
+          <span class="workspace-tag" id="activeLayerLabel">Capa activa: 1.1 Polígonos (Manzanos)</span>
+        </div>
+
+        <div id="map"></div>
+
+        <div class="feature-output" id="featureOutput">
+          <h4>Datos del elemento seleccionado (GetFeatureInfo)</h4>
+          <div class="hint-box">
+            Haz clic sobre un <strong>manzano</strong>, eje de vía o punto en el mapa para consultar sus atributos.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <div class="section-header">
+        <h2>2. Modelo Digital del Terreno (MDT) y Descarga GeoTIFF</h2>
+        <span class="workspace-tag mdt">Workspace: sinde • EPSG:32717</span>
+      </div>
+
+      <div class="mdt-panel">
+        <div class="layer-box">
+          <div>
+            <span class="layer-type">Ráster / MDT</span>
+            <h3>2.1 Visualización WMS del MDT</h3>
+            <div class="layer-code">sinde:mdtsigtierras</div>
+            <p class="note">Abre la vista ráster del MDT publicado por el docente mediante petición WMS GetMap.</p>
+          </div>
+          <div class="btn-group">
+            <a class="btn btn-mdt" href="https://geoserver.idesinde.com:8443/geoserver/sinde/wms?service=WMS&version=1.1.0&request=GetMap&layers=sinde%3AOIII-A2d-A1&bbox=875769.0515514062%2C9988465.292274594%2C878092.7003451278%2C9990773.930417193&width=768&height=763&srs=EPSG%3A32717&styles=&format=application/openlayers" target="_blank" rel="noopener noreferrer">
+              Visualizar MDT (WMS GetMap)
+            </a>
+          </div>
+        </div>
+
+        <div class="tool-box">
+          <h3>2.2 Descarga Personalizada en TIFF (Convolución Cúbica)</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="resX">Resolución en X (m)</label>
+              <input type="number" id="resX" step="any" min="0.1" value="2">
+            </div>
+            <div class="form-group">
+              <label for="resY">Resolución en Y (m)</label>
+              <input type="number" id="resY" step="any" min="0.1" value="2">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="bboxCustom">Extensión / Recorte BBOX (xmin,ymin,xmax,ymax)</label>
+            <input type="text" id="bboxCustom" value="875769.0515514062,9988465.292274594,878092.7003451278,9990773.930417193">
+          </div>
+
+          <button type="button" class="btn btn-mdt" id="btnDescargarMDT" style="width: 100%;">
+            Descargar MDT en TIFF (Convolución Cúbica)
+          </button>
+
+          <p class="note">Sugerencia: 2 m × 2 m ofrece buen detalle y rapidez; para recortar una subzona, edita las coordenadas del BBOX.</p>
+
+          <div class="url-box" id="urlPreview">
+            <strong>Estado:</strong> Listo para generar descarga GeoTIFF (interpolations=bicubic).
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    const WMS_URL = "https://geoserver.idesinde.com:8443/geoserver/valenti/wms";
+    let capaActual = "valenti:poligon_manzanos";
+    let tituloActual = "1.1 Polígonos (Manzanos)";
+
+    const wmsSource = new ol.source.ImageWMS({
+      url: WMS_URL,
+      params: {
+        LAYERS: capaActual,
+        VERSION: "1.1.1",
+        STYLES: "",
+        FORMAT: "image/png"
+      },
+      ratio: 1,
+      serverType: "geoserver"
+    });
+
+    const wmsLayer = new ol.layer.Image({ source: wmsSource });
+    const extent32719 = [585471.052176665, 8179042.775140835, 585965.0568677564, 8179407.801947404];
+
+    if (!ol.proj.get("EPSG:32719")) {
+      ol.proj.addProjection(new ol.proj.Projection({
+        code: "EPSG:32719",
+        units: "m",
+        extent: [500000, 0, 1000000, 10000000]
+      }));
+    }
+
+    const map = new ol.Map({
+      target: "map",
+      layers: [wmsLayer],
+      view: new ol.View({
+        projection: "EPSG:32719",
+        center: [(extent32719[0] + extent32719[2]) / 2, (extent32719[1] + extent32719[3]) / 2],
+        zoom: 17,
+        resolutions: [10, 5, 2.5, 1.5, 1, 0.5, 0.25, 0.1]
+      })
+    });
+    map.getView().fit(extent32719, { size: map.getSize(), padding: [20, 20, 20, 20] });
+
+    function seleccionarCapaMapa(layerName, title) {
+      capaActual = layerName;
+      tituloActual = title;
+      wmsSource.updateParams({ LAYERS: capaActual, VERSION: "1.1.1" });
+      document.getElementById("activeLayerLabel").textContent = "Capa activa: " + title;
+
+      document.querySelectorAll("#layerTabs .tab-btn").forEach(function (btn) {
+        btn.classList.toggle("active", btn.getAttribute("data-layer") === layerName);
+      });
+
+      document.getElementById("featureOutput").innerHTML =
+        "<h4>Datos del elemento seleccionado (GetFeatureInfo)</h4>" +
+        "<div class='hint-box'>Haz clic sobre un elemento de <strong>" + escapeHtml(title) + "</strong> en el mapa para consultar sus atributos.</div>";
+    }
+
+    map.on("singleclick", function (evt) {
+      const size = map.getSize();
+      const bbox = map.getView().calculateExtent(size);
+      const coord = evt.coordinate;
+      const pixel = evt.pixel;
+
+      const x = Math.round(pixel[0]);
+      const y = Math.round(pixel[1]);
+      const width = Math.round(size[0]);
+      const height = Math.round(size[1]);
+      const bboxStr = bbox.join(",");
+
+      const urlGetFeatureInfo =
+        WMS_URL +
+        "?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo" +
+        "&LAYERS=" + encodeURIComponent(capaActual) +
+        "&QUERY_LAYERS=" + encodeURIComponent(capaActual) +
+        "&STYLES=&BBOX=" + encodeURIComponent(bboxStr) +
+        "&FEATURE_COUNT=5&HEIGHT=" + height + "&WIDTH=" + width +
+        "&FORMAT=image%2Fpng&INFO_FORMAT=text%2Fhtml" +
+        "&SRS=EPSG%3A32719&X=" + x + "&Y=" + y;
+
+      // Parte 1 de la información de atributos debajo del mapa
+      const outEl = document.getElementById("featureOutput");
+      outEl.innerHTML =
+        "<h4>Atributos consultados (Parte 1) — " + escapeHtml(tituloActual) + "</h4>" +
+        "<ul class='attr-summary-list'>" +
+        "<li><strong>Capa consultada:</strong> " + escapeHtml(capaActual) + "</li>" +
+        "<li><strong>Coordenadas (EPSG:32719):</strong> Este = " + coord[0].toFixed(2) + " m, Norte = " + coord[1].toFixed(2) + " m</li>" +
+        "<li><strong>Píxel del clic:</strong> (" + x + ", " + y + ") • <strong>Vista:</strong> " + width + " × " + height + " px</li>" +
+        "</ul>" +
+        "<div class='hint-box'>" +
+        "Resto de los atributos del elemento en otra ventana: " +
+        "<a href='" + escapeHtml(urlGetFeatureInfo) + "' target='_blank' rel='noopener noreferrer'><strong>Ver atributos del elemento (GetFeatureInfo)</strong></a>" +
+        "</div>";
+
+      // Parte 2 de la información de atributos en otra ventana/pantalla
+      window.open(
+        urlGetFeatureInfo,
+        "ventanaAtributosGetFeatureInfo",
+        "width=760,height=520,resizable=yes,scrollbars=yes"
+      );
+    });
+
+    document.getElementById("btnDescargarMDT").addEventListener("click", function () {
+      const resX = parseFloat(document.getElementById("resX").value);
+      const resY = parseFloat(document.getElementById("resY").value);
+      const bboxRaw = document.getElementById("bboxCustom").value.trim();
+
+      if (isNaN(resX) || isNaN(resY) || resX <= 0 || resY <= 0) {
+        alert("Ingresa valores numéricos mayores que 0 para la resolución en X y en Y.");
+        return;
+      }
+
+      const partes = bboxRaw.split(",").map(function (v) { return parseFloat(v.trim()); });
+      if (partes.length !== 4 || partes.some(isNaN)) {
+        alert("El BBOX debe tener 4 valores numéricos separados por comas: xmin,ymin,xmax,ymax");
+        return;
+      }
+
+      const xmin = partes[0];
+      const ymin = partes[1];
+      const xmax = partes[2];
+      const ymax = partes[3];
+
+      const width = Math.max(1, Math.round(Math.abs(xmax - xmin) / resX));
+      const height = Math.max(1, Math.round(Math.abs(ymax - ymin) / resY));
+      const bboxEncoded = encodeURIComponent(xmin + "," + ymin + "," + xmax + "," + ymax);
+
+      const wmsTiffUrl =
+        "https://geoserver.idesinde.com:8443/geoserver/sinde/wms" +
+        "?service=WMS&version=1.1.0&request=GetMap" +
+        "&layers=sinde%3Amdtsigtierras" +
+        "&bbox=" + bboxEncoded +
+        "&width=" + width + "&height=" + height +
+        "&srs=EPSG%3A32717&styles=&format=image%2Ftiff&interpolations=bicubic";
+
+      document.getElementById("urlPreview").innerHTML =
+        "<strong>Dimensiones:</strong> " + width + " × " + height + " px &nbsp;|&nbsp; <strong>Método:</strong> Convolución Cúbica (bicubic)<br>" +
+        "<strong>URL:</strong> " + wmsTiffUrl;
+
+      window.open(wmsTiffUrl, "_blank", "noopener,noreferrer");
+    });
+  </script>
+</body>
+</html>
